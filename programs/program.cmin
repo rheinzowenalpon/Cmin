@@ -1,7 +1,22 @@
-int main(){
-	print("%d", a)
-	print("%f", b)
-	print("%s", c)
-	print("%b", d)
-	print("%c", e)
+while (a == b) {
+	int a = 4
+	a = 5
+    a += 5
+    a -= 5
+    a *= 5
+    a /= 5
+    a++
+    b++
+	if (a == 5) {
+		scan("%d", a)
+        scan("%c", a)
+        scan("%f", a)
+        scan("%s", a)
+        scan("%b", a)
+        print("%d", a)
+        print("%c", a)
+        print("%f", a)
+        print("%s", a)
+        print("%b", a)
+	}
 }
