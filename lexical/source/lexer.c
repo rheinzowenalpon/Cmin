@@ -18,9 +18,13 @@ void getNonBlank(void);
 int  analyzer(void);
 static void skipLineComment(void);
 static void skipBlockComment(void);
+static void lexPercent(void);
  
 // The closing token of a block comment is reported on the next call.
 static int pendingCloseComment = 0;
+
+// 1 while the lexer is between a pair of double quotes (reset at end of line).
+static int inString = 0;
  
 /* ======================== ENTRY POINT ======================== */
 int main(void) {
@@ -115,6 +119,33 @@ static void skipBlockComment(void) {            // called once the opening token
     printf("ERROR - unterminated comment\n");
 }
  
+/* Inside a string, nextChar is a '%'. Reads one of:
+     %d %f %s %b %c   format specifier  -> FMT_INT FMT_DEC FMT_STR FMT_BOOL FMT_CHAR
+     %%               literal percent   -> IDENT (plain text)
+     %<other letter>  bad specifier     -> UNKNOWN
+     %<anything else> lone percent      -> IDENT (plain text) */
+static void lexPercent(void) {
+    int spec;
+    addChar();                              /* the '%' */
+    getChar();
+    spec = fmtSpec(nextChar);
+    if (spec != UNKNOWN) {
+        addChar();
+        getChar();
+        nextToken = spec;
+    } else if (nextChar == '%') {
+        addChar();
+        getChar();
+        nextToken = IDENT;
+    } else if (charClass == LETTER) {
+        addChar();
+        getChar();
+        nextToken = UNKNOWN;
+    } else {
+        nextToken = IDENT;
+    }
+}
+
 /* ======================== LEXICAL ANALYZER ======================== */
  
 int analyzer(void) {
@@ -189,7 +220,12 @@ int analyzer(void) {
                 addChar();
                 getChar();
             } while (charClass == LETTER);
-            nextToken = (strcmp(lexeme, "#include") == 0) ? INCLUDE : UNKNOWN;
+            nextToken = (lexLen == 8 &&
+                         lexeme[0] == '#' && lexeme[1] == 'i' &&
+                         lexeme[2] == 'n' && lexeme[3] == 'c' &&
+                         lexeme[4] == 'l' && lexeme[5] == 'u' &&
+                         lexeme[6] == 'd' && lexeme[7] == 'e')
+                            ? INCLUDE : UNKNOWN;
             break;
  
         case EOF_:
@@ -200,10 +236,19 @@ int analyzer(void) {
  
         default: {                              /* operators, punctuation, junk */
             int single;
+
+            if (inString && nextChar == '%') {  /* %d %f %s %b %c %% inside a string */
+                lexPercent();
+                break;
+            }
+
             addChar();
             single = opNoPrefix();
- 
-            if (single == UNKNOWN) {            /* unknown run: swallow up to whitespace */
+
+            if (single == UNKNOWN && inString) {    /* stray character in a string is just text */
+                getChar();
+                nextToken = IDENT;
+            } else if (single == UNKNOWN) {     /* unknown run: swallow up to whitespace */
                 getChar();
                 while (nextChar != EOF && nextChar > 32) {
                     addChar();
@@ -213,7 +258,7 @@ int analyzer(void) {
             } else {
                 nextToken = single;
                 getChar();                      /* peek at the following character */
-                if (nextChar != EOF && nextChar > 32) {
+                if (!inString && nextChar != EOF && nextChar > 32) {   /* no operator pairs or comments inside strings */
                     int two;
                     addChar();                  /* tentatively build a two-character operator */
                     two = opWPrefix();
@@ -234,13 +279,17 @@ int analyzer(void) {
         }
         }
     }
+    if (nextToken == D_QUOTE)                       /* opening or closing quote */
+        inString = !inString;
+    else if (nextToken == NEWLINE || nextToken == EOF_)
+        inString = 0;                               /* a string cannot span lines */
+
     if (nextToken == 99) {
         fptrErr2 = fopen("../../semantical/bin/err.txt", "w");
         if (fptrErr2) {
             fprintf(fptrErr2, "error - unknown token found\n");
             fclose(fptrErr2);
         }
-        fclose(fptrErr2);
     }
     printf("Next token is : %d, next lexeme is %s\n", nextToken, lexeme);
     /* widths are fixed: the parser reads this file by byte offset.

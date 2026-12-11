@@ -1,5 +1,7 @@
-int main() {
-    while() {
-        int var = 0
-    }
+int main(){
+	print("%d", a)
+	print("%f", b)
+	print("%s", c)
+	print("%b", d)
+	print("%c", e)
 }

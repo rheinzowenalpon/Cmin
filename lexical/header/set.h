@@ -76,6 +76,13 @@
 #define ESCCHAR  71
 #define CHAR_    72
 #define NEGATE   73
+#define PRINT    74 //Output statement keyword
+#define SCAN     75 //Input statement keyword
+#define FMT_INT  76 //%d
+#define FMT_DEC  77 //%f
+#define FMT_STR  78 //%s
+#define FMT_BOOL 79 //%b
+#define FMT_CHAR 80 //%c
 
 #define UNKNOWN  99
 #define EOF_     -1
@@ -155,11 +162,19 @@ const char* symTab(int nextToken) {
         case 71: return "ESCCHAR";
         case 72: return "CHAR_";
         case 73: return "NEGATE";
+        case 74: return "PRINT";
+        case 75: return "SCAN";
+        case 76: return "FMT_INT";
+        case 77: return "FMT_DEC";
+        case 78: return "FMT_STR";
+        case 79: return "FMT_BOOL";
+        case 80: return "FMT_CHAR";
 
         case 99: return "UNKNOWN";
         case -1: return "EOF_";
 
     }
+    return "UNKNOWN";
 }
 
 char fileName[MAX_FILELEN];

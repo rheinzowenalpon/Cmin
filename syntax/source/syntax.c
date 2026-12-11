@@ -17,6 +17,9 @@ static int  open_body(const char *what);
 static int  isType(int t);
 static void condition(const char *what);
 static int  close_cond(const char *msg);
+static int  isFmtSpec(int t);
+static int  string_lit(void);
+static void scan_target(void);
 
 void program(void);
 void block(void);
@@ -57,6 +60,8 @@ void prefix(void);
 void postfix(void);
 void func_call(void);
 void input(void);
+void print_stmt(void);
+void scan_stmt(void);
 
 int main(void) {
     symbolTableSearch();
@@ -204,6 +209,35 @@ static int close_cond(const char *msg) {
     return currToken == 62;     /* sitting on '{': the body is still parseable */
 }
 
+/* Format specifier tokens produced by the lexer inside strings:
+   76 %d   77 %f   78 %s   79 %b   80 %c */
+static int isFmtSpec(int t) {
+    return t >= 76 && t <= 80;
+}
+
+/* String literal: D_QUOTE { text } D_QUOTE.
+   Between the quotes the lexer hands over ordinary tokens as text, so anything
+   except a closing quote, a newline or end of input is accepted.
+   Returns the number of format specifiers found, or -1 if the string is malformed. */
+static int string_lit(void) {
+    int specs = 0;
+    if (currToken != 66) {
+        syntax_error("a string in double quotes is expected");
+        return -1;
+    }
+    getToken();
+    while (currToken != 66 && currToken != 4 && currToken != -1) {
+        if (isFmtSpec(currToken)) specs++;
+        getToken();
+    }
+    if (currToken != 66) {
+        syntax_error("unterminated string: closing '\"' is missing");
+        return -1;
+    }
+    getToken();
+    return specs;
+}
+
 /* ---------- PROGRAM ---------- */
 void program(void) {
     while (currToken != -1) {
@@ -246,6 +280,12 @@ void statement(void) {
     } else if (currToken == 17) {       /* try */
         getToken();
         error();
+    } else if (currToken == 74) {       /* print */
+        getToken();
+        print_stmt();
+    } else if (currToken == 75) {       /* scan */
+        getToken();
+        scan_stmt();
     } else if (currToken == 4) {        /* blank line */
         getToken();
     } else if (currToken == 29) {       /* return [expr]   (29 = RETURN) */
@@ -332,6 +372,59 @@ void conditionals(void) {
             block();
         }
     }
+}
+
+/* ---------- PRINT (after 'print' consumed): print ( "text %d" {, expr} ) ---------- */
+void print_stmt(void) {
+    int specs, args = 0;
+    if (!expect(58, "'(' is expected after print")) return;
+    specs = string_lit();
+    if (specs < 0) {                    /* bad format string: drop the rest of the line */
+        panic(4);
+        terminator();
+        return;
+    }
+    while (currToken == 64) {
+        getToken();
+        expression();
+        args++;
+    }
+    if (specs != args)
+        syntax_error("print has %d format specifier(s) but %d argument(s)", specs, args);
+    expect(59, "')' is missing after the print arguments");
+    terminator();
+}
+
+/* ---------- SCAN (after 'scan' consumed): scan ( "%d" {, variable} ) ---------- */
+/* a variable to read into: IDENT followed by [i]  .member  suffixes.
+   Reports and consumes nothing on error so the caller's expect() resyncs. */
+static void scan_target(void) {
+    if (currToken == 10) {
+        getToken();
+        variable();
+    } else {
+        syntax_error("scan expects a variable to read into");
+    }
+}
+
+void scan_stmt(void) {
+    int specs, args = 0;
+    if (!expect(58, "'(' is expected after scan")) return;
+    specs = string_lit();
+    if (specs < 0) {
+        panic(4);
+        terminator();
+        return;
+    }
+    while (currToken == 64) {
+        getToken();
+        scan_target();
+        args++;
+    }
+    if (specs != args)
+        syntax_error("scan has %d format specifier(s) but %d variable(s)", specs, args);
+    expect(59, "')' is missing after the scan variables");
+    terminator();
 }
 
 /* ---------- ERROR HANDLING (after 'try' consumed): try { } but { } ---------- */
@@ -614,13 +707,14 @@ void postfix(void) {
     case 11: case 24: case 27: case 28: /* literals */
         getToken();
         break;
-    case 65: case 66: {                 /* quoted literal: ' id '  or  " id " */
-        int q = currToken;
+    case 65:                            /* character literal: ' id ' */
         getToken();
         if (expect(10, "invalid literal"))
-            expect(q, "unterminated literal");
+            expect(65, "unterminated literal");
         break;
-    }
+    case 66:                            /* string literal: " text, may hold %d %f %s %b %c " */
+        string_lit();
+        break;
     case 58:                            /* ( expression ) */
         getToken();
         expression();
