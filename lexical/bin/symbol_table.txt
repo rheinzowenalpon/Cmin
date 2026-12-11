@@ -1,4 +1,22 @@
 Token Type     Lexeme         Token Value    
 
-UNKNOWN        123porn        99             
+INT            int            21             
+MAIN           main           31             
+O_PAREN        (              58             
+C_PAREN        )              59             
+O_SQRL         {              62             
+NEWLINE        \n             4              
+WHILE          while          14             
+O_PAREN        (              58             
+C_PAREN        )              59             
+O_SQRL         {              62             
+NEWLINE        \n             4              
+INT            int            21             
+IDENT          var            10             
+EQL            =              45             
+CONSTANT       0              11             
+NEWLINE        \n             4              
+C_SQRL         }              63             
+NEWLINE        \n             4              
+C_SQRL         }              63             
 EOF_           EOF            -1             
